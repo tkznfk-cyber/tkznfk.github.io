@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#101114" />
+  <title>손절 & 증감 계산기</title>
+  <style>
+    :root {
+      --bg: #101114;
+      --panel: #17191f;
+      --panel2: #1f222a;
+      --text: #f3f4f6;
+      --muted: #aeb4c0;
+      --accent: #4f8cff;
+      --danger: #ff6565;
+      --ok: #6cd08b;
+      --line: #2b2f39;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: linear-gradient(180deg, #0f1116 0%, #141821 100%); }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 20px 14px calc(20px + env(safe-area-inset-bottom));
+    }
+    .app {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(23, 25, 31, 0.96);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0,0,0,.26);
+      backdrop-filter: blur(10px);
+    }
+    .header { padding: 22px 20px 12px; }
+    h1 { margin: 0; font-size: 1.55rem; line-height: 1.2; }
+    .sub { margin-top: 8px; color: var(--muted); line-height: 1.5; font-size: .95rem; }
+    .section { padding: 16px 20px 20px; border-top: 1px solid rgba(255,255,255,.06); }
+    .section-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 6px; }
+    .section-sub { color: var(--muted); line-height: 1.5; font-size: .9rem; margin-bottom: 14px; }
+    .grid { display: grid; gap: 14px; }
+    label { display: block; margin-bottom: 8px; font-size: .95rem; color: var(--muted); }
+    .input-wrap { position: relative; }
+    .prefix {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+      font-size: 1rem;
+    }
+    input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--panel2);
+      color: var(--text);
+      border-radius: 16px;
+      padding: 15px 14px 15px 32px;
+      font-size: 1.08rem;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    input.qty, input.percent-input { padding-left: 14px; }
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+    button {
+      border: 0;
+      border-radius: 16px;
+      padding: 14px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .primary { background: var(--accent); color: #fff; }
+    .ghost { background: #252a35; color: var(--text); }
+    .result-grid { display: grid; gap: 12px; margin-top: 4px; }
+    .card {
+      background: var(--panel2);
+      border: 1px solid rgba(255,255,255,.05);
+      border-radius: 18px;
+      padding: 16px;
+    }
+    .title { font-size: .92rem; color: var(--muted); margin-bottom: 6px; }
+    .value { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
+    .negative { color: var(--danger); }
+    .positive { color: var(--ok); }
+    .neutral { color: var(--text); }
+    .tiny, .foot { color: var(--muted); margin-top: 10px; line-height: 1.5; font-size: .84rem; }
+    @media (min-width: 700px) {
+      .result-grid.columns-3 { grid-template-columns: repeat(3, 1fr); }
+      .result-grid.columns-2 { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+  <link rel="manifest" href="app.webmanifest" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+</head>
+<body>
+  <main class="app">
+    <section class="header">
+      <h1>손절 & 증감 계산기</h1>
+      <div class="sub">손절 계산과 퍼센트 증감 후 결과값 계산을 한 화면에서 빠르게 사용할 수 있습니다.</div>
+    </section>
+
+    <section class="section">
+      <div class="section-title">1. 손절 계산</div>
+      <div class="section-sub">매수가(A)와 손절가(B)를 넣으면 손익률과 손해액을 바로 계산합니다.</div>
+      <div class="grid">
+        <div>
+          <label for="buyPrice">매수가 (A)</label>
+          <div class="input-wrap"><span class="prefix">₩</span><input id="buyPrice" inputmode="decimal" placeholder="예: 12000" /></div>
+        </div>
+        <div>
+          <label for="stopPrice">손절가 (B)</label>
+          <div class="input-wrap"><span class="prefix">₩</span><input id="stopPrice" inputmode="decimal" placeholder="예: 11200" /></div>
+        </div>
+        <div>
+          <label for="quantity">수량 (선택)</label>
+          <div class="input-wrap"><input class="qty" id="quantity" inputmode="numeric" placeholder="예: 10" /></div>
+        </div>
+      </div>
+      <div class="buttons">
+        <button class="ghost" id="clearLossBtn" type="button">지우기</button>
+        <button class="primary" id="copyLossBtn" type="button">손절 결과 복사</button>
+      </div>
+      <div class="tiny" id="lossStatusText">값을 입력하면 자동 계산됩니다.</div>
+    </section>
+
+    <section class="section">
+      <div class="result-grid columns-3">
+        <div class="card"><div class="title">손익률</div><div class="value neutral" id="percentValue">-</div></div>
+        <div class="card"><div class="title">주당 손익</div><div class="value neutral" id="perShareValue">-</div></div>
+        <div class="card"><div class="title">총 손익</div><div class="value neutral" id="totalValue">-</div></div>
+      </div>
+      <div class="foot">공식: <strong>(B - A) ÷ A × 100</strong> · 수량을 넣지 않으면 총 손익은 주당 손익과 같습니다.</div>
+    </section>
+
+    <section class="section">
+      <div class="section-title">2. 퍼센트 증감 계산</div>
+      <div class="section-sub">기준값에서 X% 증가 또는 감소했을 때 결과값이 얼마인지 계산합니다. 증감률에는 음수와 양수 모두 넣을 수 있습니다.</div>
+      <div class="grid">
+        <div>
+          <label for="baseValue">기준값</label>
+          <div class="input-wrap"><span class="prefix">₩</span><input id="baseValue" inputmode="decimal" placeholder="예: 12000" /></div>
+        </div>
+        <div>
+          <label for="rateValue">증감률 (X%)</label>
+          <div class="input-wrap"><input class="percent-input" id="rateValue" inputmode="decimal" placeholder="예: -3.5 또는 5" /></div>
+        </div>
+      </div>
+      <div class="buttons">
+        <button class="ghost" id="clearRateBtn" type="button">지우기</button>
+        <button class="primary" id="copyRateBtn" type="button">증감 결과 복사</button>
+      </div>
+      <div class="tiny" id="rateStatusText">기준값과 증감률을 입력하면 자동 계산됩니다.</div>
+    </section>
+
+    <section class="section">
+      <div class="result-grid columns-2">
+        <div class="card"><div class="title">증감 후 값</div><div class="value neutral" id="adjustedValue">-</div></div>
+        <div class="card"><div class="title">변화액</div><div class="value neutral" id="changeValue">-</div></div>
+      </div>
+      <div class="foot">공식: <strong>기준값 × (1 + X ÷ 100)</strong></div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'stock-loss-calculator-values-v2';
+
+    const buyInput = document.getElementById('buyPrice');
+    const stopInput = document.getElementById('stopPrice');
+    const qtyInput = document.getElementById('quantity');
+    const percentValue = document.getElementById('percentValue');
+    const perShareValue = document.getElementById('perShareValue');
+    const totalValue = document.getElementById('totalValue');
+    const lossStatusText = document.getElementById('lossStatusText');
+
+    const baseInput = document.getElementById('baseValue');
+    const rateInput = document.getElementById('rateValue');
+    const adjustedValue = document.getElementById('adjustedValue');
+    const changeValue = document.getElementById('changeValue');
+    const rateStatusText = document.getElementById('rateStatusText');
+
+    function parseNumber(value) {
+      const cleaned = String(value).replace(/,/g, '').trim();
+      if (cleaned === '') return null;
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function formatNumber(value) {
+      return new Intl.NumberFormat('ko-KR', {
+        maximumFractionDigits: Math.abs(value) < 1 ? 4 : 2
+      }).format(value);
+    }
+
+    function setTone(element, value) {
+      element.classList.remove('negative', 'positive', 'neutral');
+      if (value < 0) element.classList.add('negative');
+      else if (value > 0) element.classList.add('positive');
+      else element.classList.add('neutral');
+    }
+
+    function saveValues() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        buy: buyInput.value,
+        stop: stopInput.value,
+        qty: qtyInput.value,
+        base: baseInput.value,
+        rate: rateInput.value
+      }));
+    }
+
+    function loadValues() {
+      try {
+        const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        buyInput.value = data.buy || '';
+        stopInput.value = data.stop || '';
+        qtyInput.value = data.qty || '';
+        baseInput.value = data.base || '';
+        rateInput.value = data.rate || '';
+      } catch (_) {}
+    }
+
+    function clearLossResult(message) {
+      percentValue.textContent = '-';
+      perShareValue.textContent = '-';
+      totalValue.textContent = '-';
+      [percentValue, perShareValue, totalValue].forEach(el => setTone(el, 0));
+      lossStatusText.textContent = message;
+    }
+
+    function clearRateResult(message) {
+      adjustedValue.textContent = '-';
+      changeValue.textContent = '-';
+      [adjustedValue, changeValue].forEach(el => setTone(el, 0));
+      rateStatusText.textContent = message;
+    }
+
+    function calcLoss() {
+      const a = parseNumber(buyInput.value);
+      const b = parseNumber(stopInput.value);
+      const q = parseNumber(qtyInput.value);
+
+      if (a === null || b === null) {
+        clearLossResult('값을 입력하면 자동 계산됩니다.');
+        saveValues();
+        return;
+      }
+
+      if (a <= 0) {
+        clearLossResult('매수가는 0보다 커야 합니다.');
+        saveValues();
+        return;
+      }
+
+      if (q !== null && q < 0) {
+        clearLossResult('수량은 0 이상이어야 합니다.');
+        saveValues();
+        return;
+      }
+
+      const quantity = q === null ? 1 : q;
+      const diff = b - a;
+      const pct = (diff / a) * 100;
+      const total = diff * quantity;
+
+      percentValue.textContent = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+      perShareValue.textContent = `${diff >= 0 ? '+' : ''}${formatNumber(diff)}원`;
+      totalValue.textContent = `${total >= 0 ? '+' : ''}${formatNumber(total)}원`;
+
+      setTone(percentValue, pct);
+      setTone(perShareValue, diff);
+      setTone(totalValue, total);
+      lossStatusText.textContent = quantity === 1 ? '주당 기준으로 계산되었습니다.' : `${formatNumber(quantity)}주 기준으로 계산되었습니다.`;
+      saveValues();
+    }
+
+    function calcRate() {
+      const base = parseNumber(baseInput.value);
+      const rate = parseNumber(rateInput.value);
+
+      if (base === null || rate === null) {
+        clearRateResult('기준값과 증감률을 입력하면 자동 계산됩니다.');
+        saveValues();
+        return;
+      }
+
+      if (base < 0) {
+        clearRateResult('기준값은 0 이상이어야 합니다.');
+        saveValues();
+        return;
+      }
+
+      const result = base * (1 + (rate / 100));
+      const change = result - base;
+
+      adjustedValue.textContent = `${result >= 0 ? '+' : ''}${formatNumber(result)}원`;
+      changeValue.textContent = `${change >= 0 ? '+' : ''}${formatNumber(change)}원`;
+      setTone(adjustedValue, rate);
+      setTone(changeValue, change);
+      rateStatusText.textContent = `${baseInput.value || formatNumber(base)}에서 ${rate >= 0 ? '+' : ''}${rate.toFixed(2)}% 적용 결과입니다.`;
+      saveValues();
+    }
+
+    function clearLossInputs() {
+      buyInput.value = '';
+      stopInput.value = '';
+      qtyInput.value = '';
+      calcLoss();
+    }
+
+    function clearRateInputs() {
+      baseInput.value = '';
+      rateInput.value = '';
+      calcRate();
+    }
+
+    async function copyLoss() {
+      if (percentValue.textContent === '-') {
+        lossStatusText.textContent = '복사할 손절 결과가 없습니다.';
+        return;
+      }
+      const text = `매수가: ${buyInput.value}
+손절가: ${stopInput.value}
+손익률: ${percentValue.textContent}
+주당 손익: ${perShareValue.textContent}
+총 손익: ${totalValue.textContent}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        lossStatusText.textContent = '손절 결과를 복사했습니다.';
+      } catch (_) {
+        lossStatusText.textContent = '복사에 실패했습니다.';
+      }
+    }
+
+    async function copyRate() {
+      if (adjustedValue.textContent === '-') {
+        rateStatusText.textContent = '복사할 증감 결과가 없습니다.';
+        return;
+      }
+      const text = `기준값: ${baseInput.value}
+증감률: ${rateInput.value}%
+증감 후 값: ${adjustedValue.textContent}
+변화액: ${changeValue.textContent}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        rateStatusText.textContent = '증감 결과를 복사했습니다.';
+      } catch (_) {
+        rateStatusText.textContent = '복사에 실패했습니다.';
+      }
+    }
+
+    [buyInput, stopInput, qtyInput].forEach(el => {
+      el.addEventListener('input', calcLoss);
+      el.addEventListener('change', calcLoss);
+    });
+    [baseInput, rateInput].forEach(el => {
+      el.addEventListener('input', calcRate);
+      el.addEventListener('change', calcRate);
+    });
+
+    document.getElementById('clearLossBtn').addEventListener('click', clearLossInputs);
+    document.getElementById('copyLossBtn').addEventListener('click', copyLoss);
+    document.getElementById('clearRateBtn').addEventListener('click', clearRateInputs);
+    document.getElementById('copyRateBtn').addEventListener('click', copyRate);
+
+    loadValues();
+    calcLoss();
+    calcRate();
+  </script>
+</body>
+</html>
